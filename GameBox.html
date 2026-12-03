@@ -1,0 +1,775 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>GameBox</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Concepto de layout: la tienda es una repisa de cajas de juego. El héroe pregunta lo primero que
+   se pregunta al comprar un juego de mesa (cuántos juegan) y esa respuesta filtra el catálogo.
+   Cada juego es una caja con su color; la interfaz se queda en tinta y papel para que el color lo ponga el producto. */
+:root {
+  --bg: #F3F5FA;          /* papel frío */
+  --surface: #FFFFFF;
+  --ink: #141A33;         /* tinta azul marino */
+  --ink-2: #4B5373;
+  --line: #D9DDEA;
+  --line-strong: #727A9B;
+  --accent: #3640C9;      /* foco y enlaces */
+  --warn: #8A4B00;
+  --danger: #B3261E;
+  --shadow: rgba(20, 26, 51, .35);
+  --font-display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+  --font-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1426; --surface: #171E38; --ink: #EEF1FF; --ink-2: #AAB2D5; --line: #2A3358;
+    --line-strong: #7983AE; --accent: #9AA5FF; --warn: #F2B866; --danger: #FF9A94; --shadow: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1426; --surface: #171E38; --ink: #EEF1FF; --ink-2: #AAB2D5; --line: #2A3358;
+  --line-strong: #7983AE; --accent: #9AA5FF; --warn: #F2B866; --danger: #FF9A94; --shadow: rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+html:has(dialog[open]) { overflow: hidden; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 1.0625rem/1.55 var(--font-body);
+  -webkit-text-size-adjust: 100%;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  background: var(--bg); z-index: 10;
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+p { margin: 0; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap {
+  max-width: 1120px; margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.skip { position: absolute; left: -9999px; top: 0; z-index: 30; background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 8px; }
+.skip:focus { left: 16px; top: calc(env(safe-area-inset-top, 0px) + 8px); }
+
+/* Botones */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: 10px; border: 2px solid var(--ink);
+  font: 700 1rem/1 var(--font-body); cursor: pointer; text-decoration: none;
+  background: transparent; color: var(--ink);
+}
+.btn:hover { background: var(--line); }
+.btn-primary { background: var(--ink); color: var(--bg); }
+.btn-primary:hover { background: var(--ink); filter: brightness(1.25); }
+.btn-block { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link-btn { background: none; border: 0; padding: 0 8px; min-height: 44px; color: var(--accent); font: 600 .95rem var(--font-body); text-decoration: underline; cursor: pointer; border-radius: 6px; }
+
+/* Encabezado */
+.site-header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 16px; min-height: 64px; padding-block: 8px; }
+.logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 800 1.45rem/1 var(--font-display); letter-spacing: -.02em; min-height: 44px; }
+.nav { display: none; gap: 4px; margin-left: auto; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 500; }
+.nav a:hover { background: var(--line); }
+.cart-btn { margin-left: auto; position: relative; }
+.count { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--ink); color: var(--bg); font: 700 .85rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.cart-btn:hover .count { background: var(--bg); color: var(--ink); }
+@media (min-width: 760px) { .nav { display: flex; } .cart-btn { margin-left: 0; } }
+
+/* Cajas de juego */
+.box {
+  --edge: rgba(0, 0, 0, .3);
+  position: relative; aspect-ratio: 4 / 3; border-radius: 10px;
+  background: var(--c); color: var(--on, #fff);
+  display: grid; place-items: center;
+  box-shadow: 0 8px 0 var(--edge), 0 18px 24px -14px var(--shadow);
+}
+.box::after { content: ""; position: absolute; inset: 9px; border: 2px solid currentColor; opacity: .35; border-radius: 6px; pointer-events: none; }
+.box svg { width: 64%; height: auto; max-height: 82%; }
+
+/* Héroe */
+.hero { padding-block: clamp(36px, 7vw, 88px) clamp(48px, 7vw, 80px); }
+.hero-grid { display: grid; gap: 48px; align-items: center; }
+@media (min-width: 860px) { .hero-grid { grid-template-columns: 1.2fr .8fr; } }
+h1 { font-weight: 800; font-size: clamp(2.6rem, 8vw, 4.8rem); line-height: 1; letter-spacing: -.03em; margin-bottom: 20px; }
+.lead { font-size: 1.2rem; color: var(--ink-2); max-width: 32rem; margin-bottom: 28px; }
+.picks { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+.pick { min-height: 64px; padding: 0 24px; font: 700 1.15rem/1 var(--font-display); border-radius: 12px; }
+@media (max-width: 559px) { .picks { display: grid; } }
+.hero .link-btn { padding-left: 0; }
+.stack { position: relative; width: 100%; max-width: 520px; aspect-ratio: 5 / 4.4; justify-self: center; }
+.stack .box { position: absolute; width: 60%; transform: rotate(var(--rot)); animation: settle .8s cubic-bezier(.2, .8, .25, 1) var(--d, 0s) backwards; }
+.stack .b1 { --rot: -7deg; left: 0; top: 2%; }
+.stack .b2 { --rot: 6deg; right: 0; top: 20%; }
+.stack .b3 { --rot: -2deg; left: 16%; bottom: 3%; }
+@keyframes settle { from { opacity: 0; transform: translateY(-30px) rotate(calc(var(--rot) - 6deg)); } }
+@media (prefers-reduced-motion: reduce) { .stack .box { animation: none; } }
+
+/* Secciones */
+.band { padding-block: clamp(48px, 8vw, 88px); scroll-margin-top: 72px; }
+.band-alt { background: var(--surface); border-block: 1px solid var(--line); }
+.sec-head { margin-bottom: 32px; max-width: 40rem; }
+h2 { font-weight: 800; font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.02em; margin-bottom: 10px; }
+.sec-head p { color: var(--ink-2); }
+h2:focus { outline: none; }
+
+/* Catálogo */
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 12px; }
+.group-label { font-weight: 700; margin-bottom: 8px; display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--line-strong); background: transparent; color: var(--ink); font: 600 1rem var(--font-body); cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sort select { min-height: 44px; padding: 0 36px 0 12px; border-radius: 10px; border: 2px solid var(--line-strong); background: var(--bg); color: var(--ink); font: 500 1rem var(--font-body); }
+.sort label { display: block; font-weight: 700; margin-bottom: 8px; }
+.status { color: var(--ink-2); margin-bottom: 28px; min-height: 1.55em; }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 44px 28px; }
+.game article { display: flex; flex-direction: column; gap: 22px; height: 100%; }
+.game-body { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.game h3 { font-size: 1.45rem; font-weight: 800; letter-spacing: -.01em; }
+.tag { color: var(--ink-2); font-size: .98rem; }
+@media (min-width: 620px) { .tag { min-height: 4.65em; } }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.facts dt { color: var(--ink-2); font-size: .85rem; }
+.facts dd { margin: 0; font-weight: 700; }
+.buy { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: auto; min-height: 2.2rem; }
+.price { font: 800 1.7rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.stock { color: var(--warn); font-weight: 700; font-size: .95rem; }
+.empty { padding: 24px 0; color: var(--ink-2); }
+
+/* Cómo comprar y entregas */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; counter-reset: step; max-width: 44rem; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; gap: 20px; align-items: start; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--ink); color: var(--bg); font: 800 1.6rem/1 var(--font-display); }
+.steps h3 { font-size: 1.25rem; font-weight: 800; margin-bottom: 4px; }
+.steps p { color: var(--ink-2); }
+.ship { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; }
+.ship li { border: 2px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.ship h3 { font-size: 1.15rem; font-weight: 800; }
+.ship .fee { font: 800 1.7rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ship p { color: var(--ink-2); font-size: .98rem; }
+.about { display: grid; gap: 32px; align-items: start; }
+@media (min-width: 860px) { .about { grid-template-columns: 1fr 1fr; } }
+.roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.roles li { padding: 16px 0; border-top: 1px solid var(--line); }
+.roles li:last-child { border-bottom: 1px solid var(--line); }
+.roles strong { display: block; font-family: var(--font-display); font-size: 1.15rem; }
+.roles span { color: var(--ink-2); }
+.about p + p { margin-top: 20px; }
+
+/* Pie */
+.footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); color: var(--ink-2); }
+.footer-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; }
+.footer a { color: var(--ink); }
+#contact-line a { display: inline-flex; align-items: center; min-height: 44px; }
+.footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.footer li a { display: inline-flex; min-height: 44px; align-items: center; }
+
+/* Aviso */
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+  transform: translate(-50%, 12px); max-width: min(92vw, 460px);
+  background: var(--ink); color: var(--bg); padding: 14px 20px; border-radius: 12px; font-weight: 600;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+/* Carrito */
+dialog.cart {
+  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(480px, 100%); max-width: 100%; height: 100%; max-height: 100%;
+  padding: 0; border: 0; background: var(--surface); color: var(--ink); box-shadow: -20px 0 40px -20px var(--shadow);
+}
+dialog.cart::backdrop { background: rgba(10, 14, 30, .6); }
+dialog.cart[open] { display: flex; flex-direction: column; }
+.cart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
+.cart-head h2 { font-size: 1.5rem; margin: 0; }
+.cart-head h2:focus { outline: none; }
+.panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cart-scroll { flex: 1; overflow: auto; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 24px; }
+.cart-foot { border-top: 1px solid var(--line); background: var(--surface);
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.cart-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.row { display: grid; grid-template-columns: 14px 1fr auto; gap: 4px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.row:first-child { border-top: 1px solid var(--line); }
+.swatch { width: 14px; height: 14px; border-radius: 4px; background: var(--c); align-self: start; margin-top: 6px; }
+.row-name { font-weight: 700; }
+.row-unit { color: var(--ink-2); font-size: .92rem; }
+.row-total { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.row-ctrl { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.step-btn { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--line-strong); background: transparent; color: var(--ink); font: 700 1.3rem/1 var(--font-body); cursor: pointer; }
+.step-btn:hover:not([disabled]) { border-color: var(--ink); }
+.step-btn[disabled] { opacity: .4; cursor: not-allowed; }
+.qty-n { min-width: 2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 10px; }
+.opts { display: grid; gap: 10px; }
+.opt { display: grid; grid-template-columns: 24px 1fr auto; gap: 12px; align-items: center; min-height: 56px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--ink); }
+.opt:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.opt input { width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
+.opt-help { display: block; color: var(--ink-2); font-size: .9rem; }
+.opt-fee { font-weight: 700; font-variant-numeric: tabular-nums; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-weight: 700; }
+.hint { color: var(--ink-2); font-size: .9rem; }
+.field input[type="text"], .field textarea {
+  width: 100%; min-height: 48px; padding: 10px 12px; font: 400 1.0625rem/1.4 var(--font-body);
+  border: 2px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--ink);
+}
+.field textarea { resize: vertical; min-height: 84px; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
+.err { color: var(--danger); font-weight: 600; font-size: .95rem; }
+.totals { margin: 0; display: grid; gap: 4px; }
+.totals div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.totals dt { color: var(--ink-2); }
+.totals dd { margin: 0; font-weight: 600; }
+.totals .grand { padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 1.25rem; }
+.totals .grand dt { color: var(--ink); font-weight: 700; }
+.totals .grand dd { font: 800 1.4rem/1.2 var(--font-display); }
+.cart-note { color: var(--ink-2); font-size: .92rem; }
+.cart-status { min-height: 1.4em; font-weight: 600; font-size: .95rem; }
+.empty-cart { padding: 40px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.empty-cart h3 { font-size: 1.3rem; }
+.empty-cart p { color: var(--ink-2); }
+.ready textarea { width: 100%; min-height: 220px; padding: 12px; font: 400 .98rem/1.5 var(--font-body); border: 2px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--ink); resize: vertical; }
+.ready h3 { font-size: 1.3rem; }
+.ready p { color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>
+
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <div class="bar">
+      <a class="logo" href="#top" aria-label="GameBox, inicio">
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" focusable="false"><rect x="2" y="7" width="26" height="19" rx="3" fill="currentColor"/><rect x="2" y="7" width="26" height="6" rx="3" fill="var(--bg)" opacity=".28"/><circle cx="15" cy="18" r="3" fill="var(--bg)"/></svg>
+        <span>GameBox</span>
+      </a>
+      <nav class="nav" aria-label="Principal">
+        <a href="#juegos">Juegos</a>
+        <a href="#como-comprar">Cómo comprar</a>
+        <a href="#entregas">Entregas</a>
+        <a href="#nosotros">Nosotros</a>
+      </nav>
+      <button type="button" class="btn cart-btn" id="cart-open" aria-haspopup="dialog">
+        <span>Carrito</span>
+        <span class="count" id="cart-count" aria-hidden="true">0</span>
+        <span class="sr" id="cart-count-sr">, vacío</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+  <section class="hero" id="top" aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <h1 id="hero-title">¿Cuántos juegan hoy?</h1>
+          <p class="lead">Dinos cuántas personas son y te mostramos los juegos de mesa que sirven para ustedes.</p>
+          <div class="picks" role="group" aria-label="Elige cuántas personas juegan">
+            <button type="button" class="btn btn-primary pick" data-pick="2">2 personas</button>
+            <button type="button" class="btn btn-primary pick" data-pick="3-4">3 o 4 personas</button>
+            <button type="button" class="btn btn-primary pick" data-pick="5+">5 o más personas</button>
+          </div>
+          <button type="button" class="link-btn" data-pick="all">Ver todos los juegos</button>
+        </div>
+        <div class="stack" id="stack" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-alt" id="juegos" aria-labelledby="juegos-titulo">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="juegos-titulo" tabindex="-1">Juegos disponibles</h2>
+        <p>Existencias limitadas. Confirmamos la disponibilidad contigo antes de cobrar.</p>
+      </div>
+      <div class="toolbar">
+        <div role="group" aria-labelledby="filtro-label">
+          <span class="group-label" id="filtro-label">Número de jugadores</span>
+          <div class="chips" id="filters"></div>
+        </div>
+        <div class="sort">
+          <label for="sort">Ordenar por</label>
+          <select id="sort">
+            <option value="price-asc">Precio: de menor a mayor</option>
+            <option value="price-desc">Precio: de mayor a menor</option>
+            <option value="name">Nombre</option>
+          </select>
+        </div>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <ul class="grid" id="grid"></ul>
+      <p class="empty" id="empty-filter" hidden>Ningún juego sirve para ese número de jugadores. Prueba con otra opción.</p>
+    </div>
+  </section>
+
+  <section class="band" id="como-comprar" aria-labelledby="como-titulo">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="como-titulo">Cómo comprar</h2></div>
+      <ol class="steps" role="list">
+        <li><div><h3>Arma tu carrito</h3><p>Agrega los juegos que quieras. El carrito se guarda en este navegador.</p></div></li>
+        <li><div><h3>Envíanos el pedido por WhatsApp</h3><p>Escribe tu nombre, elige cómo quieres recibirlo y abre WhatsApp con el mensaje ya redactado.</p></div></li>
+        <li><div><h3>Confirmamos y listo</h3><p>Revisamos que haya existencia, acordamos el pago contigo y coordinamos la entrega o la recogida.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band band-alt" id="entregas" aria-labelledby="entregas-titulo">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="entregas-titulo">Formas de entrega</h2>
+        <p>El costo de envío se suma al total del pedido.</p>
+      </div>
+      <ul class="ship" id="ship-list" role="list"></ul>
+    </div>
+  </section>
+
+  <section class="band" id="nosotros" aria-labelledby="nosotros-titulo">
+    <div class="wrap about">
+      <div>
+        <h2 id="nosotros-titulo">Quiénes somos</h2>
+        <p>GameBox es un negocio pequeño de juegos de mesa.</p>
+        <p>Si no sabes qué juego elegir, dinos cuántos van a jugar y de qué edades, y te recomendamos uno.</p>
+        <p style="margin-top:24px"><a class="btn btn-primary" id="wa-reco" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Pedir una recomendación</a></p>
+      </div>
+      <ul class="roles" role="list">
+        <li><strong>Mostrador</strong><span>Cobra, empaca y entrega tu pedido.</span></li>
+        <li><strong>Asesoría</strong><span>Te ayuda a elegir según cuántos juegan y qué edades tienen.</span></li>
+        <li><strong>Redes sociales</strong><span>Publica las novedades y responde tus mensajes.</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p><strong>GameBox</strong></p>
+      <p>Apaga la pantalla, abre la caja.</p>
+      <p id="contact-line"></p>
+    </div>
+    <nav aria-label="Pie de página">
+      <ul>
+        <li><a href="#juegos">Juegos</a></li>
+        <li><a href="#como-comprar">Cómo comprar</a></li>
+        <li><a href="#entregas">Entregas</a></li>
+        <li><a href="#nosotros">Nosotros</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="cart" id="cart" aria-labelledby="cart-title">
+  <div class="cart-head">
+    <h2 id="cart-title" tabindex="-1">Tu carrito</h2>
+    <button type="button" class="btn" id="cart-close">Cerrar</button>
+  </div>
+
+  <div class="panel" id="panel-edit">
+    <div class="empty-cart" id="cart-empty">
+      <h3>Tu carrito está vacío</h3>
+      <p>Elige un juego del catálogo para empezar tu pedido.</p>
+      <button type="button" class="btn btn-primary" id="cart-browse">Ver juegos</button>
+    </div>
+
+    <form class="cart-form" id="order" novalidate>
+      <div class="cart-scroll">
+        <ul class="rows" id="cart-list" role="list" aria-label="Juegos en tu carrito"></ul>
+
+        <fieldset>
+          <legend>Cómo quieres recibirlo</legend>
+          <div class="opts" id="delivery-opts"></div>
+        </fieldset>
+
+        <div class="field">
+          <label for="f-name">Tu nombre</label>
+          <input type="text" id="f-name" name="name" autocomplete="name" maxlength="60" required aria-required="true" aria-describedby="err-name">
+          <p class="err" id="err-name" hidden></p>
+        </div>
+        <div class="field" id="address-field" hidden>
+          <label for="f-address">Dirección de entrega</label>
+          <span class="hint" id="hint-address">Calle, número, colonia y referencias.</span>
+          <textarea id="f-address" name="address" autocomplete="street-address" maxlength="200" aria-required="true" aria-describedby="hint-address err-address"></textarea>
+          <p class="err" id="err-address" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-notes">Notas del pedido (opcional)</label>
+          <input type="text" id="f-notes" name="notes" maxlength="200">
+        </div>
+        <div><button type="button" class="link-btn" id="cart-clear">Vaciar carrito</button></div>
+      </div>
+
+      <div class="cart-foot">
+        <dl class="totals">
+          <div><dt>Subtotal</dt><dd id="t-sub">$0</dd></div>
+          <div><dt>Entrega</dt><dd id="t-fee">$0</dd></div>
+          <div class="grand"><dt>Total</dt><dd id="t-total">$0</dd></div>
+        </dl>
+        <p class="cart-status" id="cart-status" role="status"></p>
+        <button type="submit" class="btn btn-primary btn-block">Revisar pedido</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel ready" id="panel-ready" hidden>
+    <div class="cart-scroll">
+      <h3 id="ready-title" tabindex="-1">Tu pedido está listo para enviar</h3>
+      <p>Todavía no se ha enviado. Abre WhatsApp y envía el mensaje para que lo confirmemos.</p>
+      <label class="sr" for="ready-msg">Mensaje del pedido</label>
+      <textarea id="ready-msg" readonly></textarea>
+    </div>
+    <div class="cart-foot">
+      <p class="cart-status" id="ready-status" role="status"></p>
+      <a class="btn btn-primary btn-block" id="ready-open" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+      <div class="actions">
+        <button type="button" class="btn" id="ready-copy">Copiar mensaje</button>
+        <button type="button" class="btn" id="ready-edit">Editar pedido</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<noscript><p style="padding:24px;max-width:40rem;margin:auto">Esta página necesita JavaScript para mostrar los juegos y armar tu carrito.</p></noscript>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Configuración del negocio (editar aquí) ---------- */
+  const CONFIG = {
+    whatsapp: '525653793065',   // Número con lada, solo dígitos. Ejemplo: '527771234567'. Vacío: WhatsApp deja elegir el contacto.
+    address: '',    // Dirección del local. Vacía: no se muestra.
+    delivery: [
+      { id: 'local', label: 'Recoger en el local', fee: 0, help: 'Te avisamos por WhatsApp cuando esté listo.' },
+      { id: 'personal', label: 'Entrega personal', fee: 200, help: 'Coordinamos contigo el lugar y la hora.' },
+      { id: 'paqueteria', label: 'Paquetería', fee: 300, help: 'Para pedidos fuera de tu ciudad. Te enviamos el número de guía.' }
+    ]
+  };
+  const STORE_KEY = 'gamebox.cart.v1';
+
+  /* ---------- Catálogo (existencias iniciales de la cotización) ---------- */
+  const GAMES = [
+    { id: 'uno', name: 'UNO', kind: 'Cartas', tagline: 'Juego de cartas de colores. Gana quien se quede primero sin cartas.', players: [2, 10], age: '7+ años', time: '15 a 30 min', price: 149, stock: 5, color: '#D93A34', on: '#FFFFFF', art: 'cards' },
+    { id: 'ajedrez', name: 'Ajedrez', kind: 'Estrategia', tagline: 'Tablero y piezas para dos. Cada partida se decide por una jugada de ventaja.', players: [2, 2], age: '6+ años', time: '30 a 60 min', price: 449, stock: 3, color: '#27325A', on: '#FFFFFF', art: 'chess' },
+    { id: 'jenga', name: 'Jenga', kind: 'Habilidad', tagline: 'Saca un bloque de la torre, ponlo arriba y cuida que no se caiga.', players: [2, 8], age: '6+ años', time: '15 a 20 min', price: 299, stock: 3, color: '#F2B01E', on: '#2A1D00', art: 'tower' },
+    { id: 'domino', name: 'Dominó', kind: 'Fichas', tagline: 'Fichas con puntos para jugar en pareja o en equipo. Gana quien se quede sin fichas.', players: [2, 4], age: '6+ años', time: '15 a 30 min', price: 149, stock: 5, color: '#0E8A84', on: '#FFFFFF', art: 'domino' },
+    { id: 'monopoly', name: 'Monopoly', kind: 'Estrategia', tagline: 'Compra propiedades, cobra renta y negocia hasta que solo un jugador conserve su dinero.', players: [2, 6], age: '8+ años', time: '60 a 180 min', price: 529, stock: 2, color: '#7A3FB0', on: '#FFFFFF', art: 'board' }
+  ];
+  const BY_ID = Object.fromEntries(GAMES.map(g => [g.id, g]));
+
+  const SVG_OPEN = '<svg viewBox="0 0 120 90" aria-hidden="true" focusable="false">';
+  const ART = {
+    cards: () => SVG_OPEN + '<g transform="translate(60 47)"><rect x="-17" y="-30" width="34" height="50" rx="5" transform="translate(-17 3) rotate(-20)" fill="currentColor" opacity=".5"/><rect x="-17" y="-30" width="34" height="50" rx="5" transform="translate(17 3) rotate(20)" fill="currentColor" opacity=".5"/><rect x="-18" y="-33" width="36" height="54" rx="5" fill="currentColor"/><ellipse cx="0" cy="-6" rx="9" ry="16" transform="rotate(32)" fill="var(--c)"/></g></svg>',
+    chess: () => {
+      let s = '';
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) s += '<rect x="' + (28 + c * 16) + '" y="' + (13 + r * 16) + '" width="16" height="16" fill="currentColor" opacity="' + ((r + c) % 2 ? '.25' : '.85') + '"/>';
+      return SVG_OPEN + s + '<g fill="currentColor" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round"><circle cx="60" cy="31" r="8"/><path d="M53 58 Q56 45 56 41 H64 Q64 45 67 58 Z"/><rect x="48" y="58" width="24" height="6" rx="2.5"/></g></svg>';
+    },
+    tower: () => {
+      let s = '';
+      for (let k = 0; k < 5; k++) {
+        const y = 18 + k * 13;
+        if (k % 2 === 0) { if (k === 2) { s += '<rect x="30" y="' + y + '" width="20" height="10" rx="2" fill="currentColor"/><rect x="76" y="' + y + '" width="20" height="10" rx="2" fill="currentColor"/>'; } else { s += '<rect x="30" y="' + y + '" width="20" height="10" rx="2" fill="currentColor"/><rect x="53" y="' + y + '" width="20" height="10" rx="2" fill="currentColor"/><rect x="76" y="' + y + '" width="20" height="10" rx="2" fill="currentColor"/>'; } }
+        else s += '<rect x="30" y="' + y + '" width="31" height="10" rx="2" fill="currentColor" opacity=".7"/><rect x="65" y="' + y + '" width="31" height="10" rx="2" fill="currentColor" opacity=".7"/>';
+      }
+      return SVG_OPEN + s + '<rect x="46" y="4" width="32" height="9" rx="2" fill="currentColor" transform="rotate(-6 62 8)"/></svg>';
+    },
+    domino: () => SVG_OPEN + '<g transform="translate(60 46)"><rect x="-14" y="-28" width="28" height="56" rx="5" fill="currentColor" opacity=".5" transform="translate(-18 0) rotate(-16)"/><g transform="translate(17 2) rotate(14)"><rect x="-14" y="-28" width="28" height="56" rx="5" fill="currentColor"/><line x1="-10" y1="0" x2="10" y2="0" stroke="var(--c)" stroke-width="2"/><g fill="var(--c)"><circle cx="-6" cy="-18" r="3"/><circle cx="6" cy="-18" r="3"/><circle cx="-6" cy="8" r="3"/><circle cx="6" cy="8" r="3"/><circle cx="-6" cy="20" r="3"/><circle cx="6" cy="20" r="3"/></g></g></g></svg>',
+    board: () => SVG_OPEN + '<g fill="none" stroke="currentColor"><rect x="26" y="12" width="68" height="66" rx="4" stroke-width="3"/><rect x="40" y="26" width="40" height="38" rx="2" stroke-width="2" opacity=".6"/></g><g fill="currentColor"><rect x="30" y="15" width="10" height="8"/><rect x="43" y="15" width="10" height="8"/><rect x="56" y="15" width="10" height="8"/><rect x="69" y="15" width="10" height="8"/><rect x="82" y="15" width="10" height="8"/><rect x="30" y="67" width="10" height="8"/><rect x="43" y="67" width="10" height="8"/><rect x="56" y="67" width="10" height="8"/><rect x="69" y="67" width="10" height="8"/><rect x="82" y="67" width="10" height="8"/><path d="M60 33 L48 44 H52 V57 H68 V44 H72 Z"/></g></svg>'
+  };
+
+  const FILTERS = [
+    { id: 'all', label: 'Todos', lo: 0, hi: Infinity, say: '' },
+    { id: '2', label: '2', lo: 2, hi: 2, say: ' para 2 jugadores' },
+    { id: '3-4', label: '3 o 4', lo: 3, hi: 4, say: ' para 3 o 4 jugadores' },
+    { id: '5+', label: '5 o más', lo: 5, hi: Infinity, say: ' para 5 o más jugadores' }
+  ];
+  const SORTS = {
+    'price-asc': (a, b) => a.price - b.price || a.name.localeCompare(b.name, 'es'),
+    'price-desc': (a, b) => b.price - a.price || a.name.localeCompare(b.name, 'es'),
+    'name': (a, b) => a.name.localeCompare(b.name, 'es')
+  };
+
+  const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+  const $ = (s, r) => (r || document).querySelector(s);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: el carrito vive solo en la página */ } }
+  };
+
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) {
+      if (kid == null || kid === false) continue;
+      el.append(typeof kid === 'object' ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+
+  /* ---------- Estado ---------- */
+  const state = { filter: 'all', sort: 'price-asc', delivery: 'local', cart: loadCart() };
+
+  function loadCart() {
+    const raw = store.get(STORE_KEY);
+    if (!raw) return {};
+    try {
+      const o = JSON.parse(raw), out = {};
+      for (const g of GAMES) {
+        const q = Number(o && o[g.id]);
+        if (Number.isInteger(q) && q > 0) out[g.id] = Math.min(q, g.stock);
+      }
+      return out;
+    } catch (e) { return {}; }
+  }
+  const saveCart = () => store.set(STORE_KEY, JSON.stringify(state.cart));
+  const qty = id => state.cart[id] || 0;
+  const count = () => GAMES.reduce((n, g) => n + qty(g.id), 0);
+  const subtotal = () => GAMES.reduce((n, g) => n + qty(g.id) * g.price, 0);
+  const deliveryOpt = () => CONFIG.delivery.find(d => d.id === state.delivery) || CONFIG.delivery[0];
+  const total = () => subtotal() + (count() ? deliveryOpt().fee : 0);
+
+  /* ---------- Avisos ---------- */
+  let toastTimer;
+  function say(msg) {
+    const t = $('#toast');
+    t.textContent = '';
+    clearTimeout(toastTimer);
+    setTimeout(() => { t.textContent = msg; t.classList.add('on'); }, 30);
+    toastTimer = setTimeout(() => t.classList.remove('on'), 3200);
+  }
+  function saySlot(id, msg) { const el = $(id); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); }
+
+  /* ---------- Catálogo ---------- */
+  const playersText = g => g.players[0] === g.players[1] ? String(g.players[0]) : g.players[0] + ' a ' + g.players[1];
+  const boxEl = (g, cls) => {
+    const el = h('div', { class: 'box' + (cls ? ' ' + cls : ''), style: '--c:' + g.color + ';--on:' + g.on });
+    el.insertAdjacentHTML('afterbegin', ART[g.art]());
+    return el;
+  };
+  const fact = (k, v) => h('div', null, h('dt', { text: k }), h('dd', { text: v }));
+
+  function card(g) {
+    const tid = 't-' + g.id;
+    return h('li', { class: 'game' },
+      h('article', { 'aria-labelledby': tid },
+        boxEl(g),
+        h('div', { class: 'game-body' },
+          h('h3', { id: tid, text: g.name }),
+          h('p', { class: 'tag', text: g.tagline }),
+          h('dl', { class: 'facts' }, fact('Tipo', g.kind), fact('Jugadores', playersText(g)), fact('Edad', g.age), fact('Duración', g.time)),
+          h('div', { class: 'buy' },
+            h('p', { class: 'price' }, h('span', { class: 'sr', text: 'Precio: ' }), mxn.format(g.price)),
+            g.stock <= 3 && h('p', { class: 'stock', text: 'Quedan ' + g.stock })),
+          h('button', { type: 'button', class: 'btn btn-primary btn-block', 'data-add': g.id, 'aria-describedby': tid, text: 'Agregar al carrito' }))));
+  }
+
+  function renderFilters() {
+    const wrap = $('#filters');
+    wrap.replaceChildren(...FILTERS.map(f => h('button', { type: 'button', class: 'chip', 'data-filter': f.id, 'aria-pressed': String(f.id === state.filter), text: f.label })));
+  }
+
+  function renderCatalog() {
+    const f = FILTERS.find(x => x.id === state.filter);
+    const list = GAMES.filter(g => g.players[0] <= f.hi && g.players[1] >= f.lo).sort(SORTS[state.sort]);
+    $('#grid').replaceChildren(...list.map(card));
+    $('#empty-filter').hidden = list.length > 0;
+    $('#status').textContent = 'Mostrando ' + list.length + (list.length === 1 ? ' juego' : ' juegos') + f.say + '.';
+    document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter)));
+  }
+
+  function setFilter(id) { state.filter = id; renderCatalog(); }
+
+  /* ---------- Carrito ---------- */
+  function add(id) {
+    const g = BY_ID[id], q = qty(id);
+    if (q >= g.stock) { say('Solo hay ' + g.stock + ' de ' + g.name + ' y ya están en tu carrito.'); return; }
+    state.cart[id] = q + 1; saveCart(); renderCart();
+    say(g.name + ' agregado al carrito. Tienes ' + (q + 1) + '.');
+  }
+  function change(id, delta) {
+    const g = BY_ID[id], q = Math.max(0, Math.min(g.stock, qty(id) + delta));
+    if (q === 0) delete state.cart[id]; else state.cart[id] = q;
+    saveCart(); renderCart();
+    saySlot('#cart-status', q === 0 ? g.name + ' quitado del carrito.' : g.name + ': ' + q + (q === 1 ? ' unidad.' : ' unidades.'));
+  }
+
+  function row(g) {
+    const q = qty(g.id);
+    return h('li', { class: 'row' },
+      h('span', { class: 'swatch', style: '--c:' + g.color, 'aria-hidden': 'true' }),
+      h('div', null, h('div', { class: 'row-name', text: g.name }), h('div', { class: 'row-unit', text: mxn.format(g.price) + ' cada uno' })),
+      h('div', { class: 'row-total', text: mxn.format(q * g.price) }),
+      h('div', { class: 'row-ctrl' },
+        h('button', { type: 'button', class: 'step-btn', 'data-dec': g.id, 'aria-label': 'Una unidad menos de ' + g.name, disabled: q <= 1, text: '−' }),
+        h('span', { class: 'qty-n', text: String(q) }),
+        h('button', { type: 'button', class: 'step-btn', 'data-inc': g.id, 'aria-label': 'Una unidad más de ' + g.name, disabled: q >= g.stock, text: '+' }),
+        h('button', { type: 'button', class: 'link-btn', 'data-del': g.id, 'aria-label': 'Quitar ' + g.name + ' del carrito', text: 'Quitar' })));
+  }
+
+  function renderCart() {
+    const active = document.activeElement;
+    const keep = active && active.closest && active.closest('#cart-list') ? ['data-dec', 'data-inc', 'data-del'].map(a => active.hasAttribute(a) ? '[' + a + '="' + active.getAttribute(a) + '"]' : null).find(Boolean) : null;
+
+    const items = GAMES.filter(g => qty(g.id) > 0), n = count();
+    $('#cart-empty').hidden = items.length > 0;
+    $('#order').hidden = items.length === 0;
+    $('#cart-list').replaceChildren(...items.map(row));
+    $('#cart-count').textContent = String(n);
+    $('#cart-count-sr').textContent = n === 0 ? ', vacío' : ', ' + n + (n === 1 ? ' artículo' : ' artículos');
+    $('#t-sub').textContent = mxn.format(subtotal());
+    const fee = deliveryOpt().fee;
+    $('#t-fee').textContent = fee === 0 ? 'Gratis' : mxn.format(fee);
+    $('#t-total').textContent = mxn.format(total());
+    $('#address-field').hidden = state.delivery === 'local';
+
+    if (keep) {
+      const again = $('#cart-list ' + keep) || $('#cart-list [data-inc]:not([disabled])') || $('#cart-list [data-del]') || (items.length === 0 ? $('#cart-browse') : null);
+      if (again) again.focus();
+    }
+  }
+
+  function renderDeliveryOpts() {
+    $('#delivery-opts').replaceChildren(...CONFIG.delivery.map(d =>
+      h('label', { class: 'opt' },
+        h('input', { type: 'radio', name: 'delivery', value: d.id, checked: d.id === state.delivery }),
+        h('span', null, d.label, h('span', { class: 'opt-help', text: d.help })),
+        h('span', { class: 'opt-fee', text: d.fee === 0 ? 'Gratis' : mxn.format(d.fee) }))));
+    $('#ship-list').replaceChildren(...CONFIG.delivery.map(d =>
+      h('li', null, h('h3', { text: d.label }), h('p', { class: 'fee' }, h('span', { class: 'sr', text: 'Costo: ' }), d.fee === 0 ? 'Gratis' : mxn.format(d.fee)), h('p', { text: d.help }))));
+  }
+
+  /* ---------- Formulario ---------- */
+  function setErr(field, errId, msg) {
+    const input = $(field), err = $(errId);
+    if (msg) { input.setAttribute('aria-invalid', 'true'); err.textContent = msg; err.hidden = false; }
+    else { input.removeAttribute('aria-invalid'); err.textContent = ''; err.hidden = true; }
+  }
+  function validate() {
+    const bad = [];
+    const name = $('#f-name').value.trim();
+    if (name.length < 2) { setErr('#f-name', '#err-name', 'Escribe tu nombre para saber quién hace el pedido.'); bad.push('#f-name'); } else setErr('#f-name', '#err-name');
+    if (state.delivery !== 'local' && $('#f-address').value.trim().length < 8) { setErr('#f-address', '#err-address', 'Escribe la dirección de entrega con calle, número y colonia.'); bad.push('#f-address'); } else setErr('#f-address', '#err-address');
+    return bad;
+  }
+  const oneLine = s => s.replace(/\s+/g, ' ').trim();
+
+  function buildMessage() {
+    const lines = ['Hola, GameBox. Quiero hacer este pedido:', ''];
+    for (const g of GAMES) if (qty(g.id)) lines.push('• ' + qty(g.id) + ' × ' + g.name + ': ' + mxn.format(qty(g.id) * g.price));
+    const d = deliveryOpt();
+    lines.push('', 'Subtotal: ' + mxn.format(subtotal()), 'Entrega: ' + d.label + ' (' + (d.fee === 0 ? 'sin costo' : mxn.format(d.fee)) + ')', 'Total: ' + mxn.format(total()), '', 'Nombre: ' + oneLine($('#f-name').value));
+    if (state.delivery !== 'local') lines.push('Dirección: ' + oneLine($('#f-address').value));
+    const notes = oneLine($('#f-notes').value);
+    if (notes) lines.push('Notas: ' + notes);
+    lines.push('', 'Gracias.');
+    return lines.join('\n');
+  }
+  const waUrl = text => 'https://wa.me/' + (CONFIG.whatsapp.replace(/\D/g, '')) + '?text=' + encodeURIComponent(text);
+
+  function showReady() {
+    const msg = buildMessage();
+    $('#ready-msg').value = msg;
+    $('#ready-open').href = waUrl(msg);
+    $('#ready-status').textContent = '';
+    $('#panel-edit').hidden = true;
+    $('#panel-ready').hidden = false;
+    $('#ready-title').focus();
+  }
+  function backToEdit() {
+    $('#panel-ready').hidden = true;
+    $('#panel-edit').hidden = false;
+    $('#cart-title').focus();
+  }
+  async function copyMessage() {
+    const ta = $('#ready-msg');
+    try { await navigator.clipboard.writeText(ta.value); saySlot('#ready-status', 'Mensaje copiado.'); }
+    catch (e) { ta.focus(); ta.select(); saySlot('#ready-status', 'No se pudo copiar. El mensaje quedó seleccionado: cópialo con Ctrl+C o desde el menú.'); }
+  }
+
+  /* ---------- Eventos ---------- */
+  const dlg = $('#cart');
+  function openCart() {
+    $('#panel-ready').hidden = true; $('#panel-edit').hidden = false;
+    $('#cart-status').textContent = '';
+    renderCart();
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  const closeCart = () => { if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open'); };
+
+  $('#cart-open').addEventListener('click', openCart);
+  $('#cart-close').addEventListener('click', closeCart);
+  $('#cart-browse').addEventListener('click', () => { closeCart(); goToCatalog(); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeCart(); });
+
+  $('#grid').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) add(b.dataset.add); });
+  $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) { setFilter(b.dataset.filter); const again = $('[data-filter="' + b.dataset.filter + '"]'); if (again) again.focus(); } });
+  $('#sort').addEventListener('change', e => { state.sort = e.target.value; renderCatalog(); });
+
+  function goToCatalog() {
+    const t = $('#juegos-titulo');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    t.focus({ preventScroll: true });
+  }
+  document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { setFilter(b.dataset.pick); goToCatalog(); }));
+
+  $('#cart-list').addEventListener('click', e => {
+    const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]'), del = e.target.closest('[data-del]');
+    if (inc) change(inc.dataset.inc, 1);
+    else if (dec) change(dec.dataset.dec, -1);
+    else if (del) { const g = BY_ID[del.dataset.del]; delete state.cart[g.id]; saveCart(); renderCart(); saySlot('#cart-status', g.name + ' quitado del carrito.'); }
+  });
+  $('#delivery-opts').addEventListener('change', e => { if (e.target.name === 'delivery') { state.delivery = e.target.value; renderCart(); } });
+  $('#cart-clear').addEventListener('click', () => { state.cart = {}; saveCart(); renderCart(); saySlot('#cart-status', 'Carrito vacío.'); $('#cart-browse').focus(); });
+  $('#f-name').addEventListener('input', () => setErr('#f-name', '#err-name'));
+  $('#f-address').addEventListener('input', () => setErr('#f-address', '#err-address'));
+
+  $('#order').addEventListener('submit', e => {
+    e.preventDefault();
+    if (count() === 0) return;
+    const bad = validate();
+    if (bad.length) { $(bad[0]).focus(); saySlot('#cart-status', 'Falta información. Revisa los campos marcados.'); return; }
+    showReady();
+  });
+  $('#ready-copy').addEventListener('click', copyMessage);
+  $('#ready-edit').addEventListener('click', backToEdit);
+
+  /* ---------- Inicio ---------- */
+  const stack = $('#stack');
+  [['b1', 'uno', '.1s'], ['b2', 'monopoly', '.25s'], ['b3', 'jenga', '.4s']].forEach(([cls, id, d]) => {
+    const b = boxEl(BY_ID[id], cls); b.style.setProperty('--d', d); stack.append(b);
+  });
+  renderFilters(); renderDeliveryOpts(); renderCatalog(); renderCart();
+
+  const reco = $('#wa-reco');
+  reco.href = waUrl('Hola, GameBox. ¿Me recomiendan un juego? Vamos a jugar ___ personas y las edades son ___.');
+  const contact = $('#contact-line');
+  if (CONFIG.whatsapp) contact.textContent = 'WhatsApp: +' + CONFIG.whatsapp.replace(/\D/g, '');
+  else contact.append(h('a', { href: waUrl('Hola, GameBox.'), target: '_blank', rel: 'noopener noreferrer', text: 'Escríbenos por WhatsApp' }));
+  if (CONFIG.address) contact.append(h('br'), 'Local: ' + CONFIG.address);
+})();
+</script>
+
+</body></html>
